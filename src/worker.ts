@@ -7,6 +7,7 @@ import { logFailure } from './log';
 import { toBackend } from './proxy';
 import { isApiPath, routeOf, type Route, stateOf } from './routes';
 
+export { RateLimiter } from './limiter';
 export { Ops } from './ops';
 
 const unavailable = (retryAfter = 5): Response =>

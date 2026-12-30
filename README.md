@@ -27,6 +27,22 @@ Tokens and calls between services follow
   `test/lib/noSecrets.ts` sends a request full of secrets through a Worker and names those that it logs.
   The file needs nothing else from here, so other repositories can copy it.
 
+## Served here
+
+A route is served here once its flips value is `local`. Until then the backend serves it, also if this
+build has a handler.
+
+- **LFS** (`src/handlers/lfs.ts`) streams files up to 100 MB and never holds one. The hosts it may reach are
+  written there, and only GitHub decides where those names lead. So it needs no check of addresses. Two
+  things differ from the backend: a file without a length that turns out too long breaks off instead of
+  being refused, and an upload that the store redirects fails.
+- **Contribute** (`src/handlers/contribute.ts`) opens a pull request or makes a commit with the user's
+  GitHub token. A commit that credits somebody else first marks the repository in the `ops` object, for
+  good. **Before its flip, import the backend's marks** (IR-96 builds the import): a lost one can't be made again.
+- **Rate limits** are in `src/limits.ts`, one `RateLimiter` object for each key. They start empty.
+- **Who is calling** (`src/caller.ts`): an `api` token of the identity Worker, which this one asks over a
+  binding. Firebase's tokens don't work here, so no route may flip before Phase 4 is done.
+
 ## Flips
 
 The flips value says for each route whether it is still the backend's (`proxy`), closed for a cutover
@@ -132,11 +148,12 @@ aren't in git.
 
 | Name | What it is |
 |---|---|
-| `OPS_CALL_KEY` | 32 random bytes, base64url without padding. Seals the calls to the `ops` object |
+| `OPS_CALL_KEY` | 32 random bytes, base64url without padding. Seals the calls to this Worker's Durable Objects |
 | `PROXY_SECRET` | the secret shared with the backend, sent as `X-IR-Proxy-Auth` |
 | `OWNER_KEYS` | the owners' SSH public keys, one a line |
 | `API_SERVICE_KEY` | this Worker's private service key, a P-256 JWK |
 | `BACKEND_SERVICE_KEYS` | the backend's public service keys, a JSON list of JWKs |
+| `IDENTITY_SERVICE_KEYS` | identity's public service keys, the same |
 | `ACCESS_ISSUER` | `https://<team>.cloudflareaccess.com` |
 | `ACCESS_AUD` | the audience tag of the Access application in front of `/_admin` |
 | `ACCESS_KEYS` | what `<ACCESS_ISSUER>/cdn-cgi/access/certs` answers |

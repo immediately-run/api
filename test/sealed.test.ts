@@ -36,8 +36,9 @@ it('finds the classes', () => expect(classes.map(([name]) => name)).toContain('O
 describe.each(classes)('%s', (name, theClass) => {
   it('can only be entered through `call`', () => {
     expect(theClass.prototype).toBeInstanceOf(SealedObject);
-    // `fetch`, a WebSocket handler or a helper method would be a second way in.
-    expect(methodsOf(theClass)).toEqual(['call']);
+    // `fetch`, a WebSocket handler or a helper method would be a second way in. Only the runtime can
+    // call `alarm`, as the last test shows.
+    expect(methodsOf(theClass).filter((method) => method !== 'alarm')).toEqual(['call']);
   });
 
   it('answers no verb without a right MAC', async () => {
@@ -71,7 +72,7 @@ describe.each(classes)('%s', (name, theClass) => {
 
   it('shows nothing else to a caller', async () => {
     const { stub } = stubOf(name);
-    for (const property of ['verbs', 'className', 'ctx', 'env']) await expect((async () => stub[property]?.())(), property).rejects.toThrow();
+    for (const property of ['verbs', 'className', 'ctx', 'env', 'alarm']) await expect((async () => stub[property]?.())(), property).rejects.toThrow();
     await expect(stub.fetch('https://x/')).rejects.toThrow();
   });
 });

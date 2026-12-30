@@ -4,6 +4,8 @@
 // An id is also the route's name in the signed flips value, and the backend knows the same ones.
 // Never rename an id once a flips value has used it.
 import type { Env } from './env';
+import * as contribute from './handlers/contribute';
+import * as lfs from './handlers/lfs';
 
 export type Handler = (request: Request, env: Env) => Promise<Response>;
 
@@ -38,12 +40,12 @@ export const ROUTES: readonly Route[] = [
   { id: 'GET /telemetry/me', store: true },
   { id: 'DELETE /telemetry/me', store: true },
   // Group 2
-  { id: 'POST /lfs/batch', store: false },
-  { id: 'POST /lfs/object', store: false },
-  { id: 'POST /lfs/upload', store: false },
+  { id: 'POST /lfs/batch', store: false, handler: lfs.batch },
+  { id: 'POST /lfs/object', store: false, handler: lfs.download },
+  { id: 'POST /lfs/upload', store: false, handler: lfs.upload },
   // Group 3
-  { id: 'POST /contribute/pr', store: true },
-  { id: 'POST /contribute/commit', store: true },
+  { id: 'POST /contribute/pr', store: true, handler: contribute.pullRequest },
+  { id: 'POST /contribute/commit', store: true, handler: contribute.commit },
   // Group 4
   { id: 'POST /triggers/:endpointId/deliveries', store: true },
   { id: 'POST /triggers', store: true },

@@ -22,14 +22,31 @@
           {
             "name": "OPS",
             "class_name": "Ops"
+          },
+          {
+            "name": "LIMITER",
+            "class_name": "RateLimiter"
           }
         ]
       },
+      "services": [
+        {
+          "binding": "IDENTITY",
+          "service": "identity",
+          "entrypoint": "Internal"
+        }
+      ],
       "migrations": [
         {
           "tag": "v1",
           "new_sqlite_classes": [
             "Ops"
+          ]
+        },
+        {
+          "tag": "v2",
+          "new_sqlite_classes": [
+            "RateLimiter"
           ]
         }
       ],
@@ -46,6 +63,7 @@
           "OWNER_KEYS",
           "API_SERVICE_KEY",
           "BACKEND_SERVICE_KEYS",
+          "IDENTITY_SERVICE_KEYS",
           "ACCESS_ISSUER",
           "ACCESS_AUD",
           "ACCESS_KEYS",
@@ -62,9 +80,20 @@
               {
                 "name": "OPS",
                 "class_name": "Ops"
+              },
+              {
+                "name": "LIMITER",
+                "class_name": "RateLimiter"
               }
             ]
           },
+          "services": [
+            {
+              "binding": "IDENTITY",
+              "service": "identity-staging",
+              "entrypoint": "Internal"
+            }
+          ],
           "vars": {
             "ENVIRONMENT": "staging",
             "ISSUER": "https://staging.immediately.run/_identity",
@@ -78,6 +107,7 @@
               "OWNER_KEYS",
               "API_SERVICE_KEY",
               "BACKEND_SERVICE_KEYS",
+              "IDENTITY_SERVICE_KEYS",
               "ACCESS_ISSUER",
               "ACCESS_AUD",
               "ACCESS_KEYS",

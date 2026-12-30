@@ -25,10 +25,24 @@ invocation_logs = false
 name = "OPS"
 class_name = "Ops"
 
+[[durable_objects.bindings]]
+name = "LIMITER"
+class_name = "RateLimiter"
+
+# Who is signed in (IDENTITY_SPEC §5.2).
+[[services]]
+binding = "IDENTITY"
+service = "identity"
+entrypoint = "Internal"
+
 # Inherited by every environment.
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Ops"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["RateLimiter"]
 
 [vars]
 ENVIRONMENT = "production"
@@ -39,7 +53,7 @@ ALLOWED_ORIGINS = "https://immediately.run https://meridian-esg.online https://p
 
 # Only names. The README says what each one is.
 [secrets]
-required = ["OPS_CALL_KEY", "PROXY_SECRET", "OWNER_KEYS", "API_SERVICE_KEY", "BACKEND_SERVICE_KEYS", "ACCESS_ISSUER", "ACCESS_AUD", "ACCESS_KEYS", "ACCESS_EMAIL"]
+required = ["OPS_CALL_KEY", "PROXY_SECRET", "OWNER_KEYS", "API_SERVICE_KEY", "BACKEND_SERVICE_KEYS", "IDENTITY_SERVICE_KEYS", "ACCESS_ISSUER", "ACCESS_AUD", "ACCESS_KEYS", "ACCESS_EMAIL"]
 
 [env.staging]
 name = "api-staging"
@@ -50,6 +64,15 @@ preview_urls = false
 name = "OPS"
 class_name = "Ops"
 
+[[env.staging.durable_objects.bindings]]
+name = "LIMITER"
+class_name = "RateLimiter"
+
+[[env.staging.services]]
+binding = "IDENTITY"
+service = "identity-staging"
+entrypoint = "Internal"
+
 [env.staging.vars]
 ENVIRONMENT = "staging"
 ISSUER = "https://staging.immediately.run/_identity"
@@ -57,4 +80,4 @@ BACKEND_ORIGIN = "https://tinkerablebackend-zae4car5uq-uc.a.run.app"
 ALLOWED_ORIGINS = "https://staging.immediately.run https://local.immediately.run"
 
 [env.staging.secrets]
-required = ["OPS_CALL_KEY", "PROXY_SECRET", "OWNER_KEYS", "API_SERVICE_KEY", "BACKEND_SERVICE_KEYS", "ACCESS_ISSUER", "ACCESS_AUD", "ACCESS_KEYS", "ACCESS_EMAIL"]
+required = ["OPS_CALL_KEY", "PROXY_SECRET", "OWNER_KEYS", "API_SERVICE_KEY", "BACKEND_SERVICE_KEYS", "IDENTITY_SERVICE_KEYS", "ACCESS_ISSUER", "ACCESS_AUD", "ACCESS_KEYS", "ACCESS_EMAIL"]

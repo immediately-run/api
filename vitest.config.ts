@@ -14,7 +14,7 @@ const pair = async (alg: string) => {
   const jwk = async (key: CryptoKey) => ({ ...(await exportJWK(key)), kid: alg, alg });
   return { public: await jwk(publicKey), private: await jwk(privateKey) };
 };
-const [api, backend, access, stranger, owner, notOwner] = await Promise.all([pair('ES256'), pair('ES256'), pair('RS256'), pair('RS256'), pair('Ed25519'), pair('Ed25519')]);
+const [identity, user, api, backend, access, stranger, owner, notOwner] = await Promise.all([pair('ES256'), pair('ES256'), pair('ES256'), pair('ES256'), pair('RS256'), pair('RS256'), pair('Ed25519'), pair('Ed25519')]);
 const config = (path: string) => parse(readFileSync(path, 'utf8'));
 
 /** What only the tests get: the private halves, and the names of the bindings. */
@@ -25,6 +25,9 @@ const test = {
   stranger: stranger.private,
   owner: owner.private,
   notOwner: notOwner.private,
+  identity: identity.private,
+  user: user.private,
+  userPublic: user.public,
   wrangler: config('./wrangler.toml'),
   configs: [config('./wrangler.toml'), config('./alerts/wrangler.toml')],
 };
@@ -35,10 +38,13 @@ export default defineConfig({
     cloudflareTest({
       wrangler: { configPath: './wrangler.toml', environment: 'staging' },
       miniflare: {
+        // The binding has to lead somewhere. test/lib/identity.ts is what the tests talk to.
+        workers: [{ name: 'identity-staging', modules: true, compatibilityDate: '2026-11-01', script: "import { WorkerEntrypoint } from 'cloudflare:workers'; export class Internal extends WorkerEntrypoint {} export default {};" }],
         bindings: {
           OPS_CALL_KEY: secret(),
           PROXY_SECRET: secret(),
           API_SERVICE_KEY: JSON.stringify(api.private),
+          IDENTITY_SERVICE_KEYS: JSON.stringify([identity.public]),
           BACKEND_SERVICE_KEYS: JSON.stringify([backend.public]),
           ACCESS_ISSUER: 'https://team.cloudflareaccess.com',
           ACCESS_AUD: 'the-flips-application',

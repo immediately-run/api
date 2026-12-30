@@ -1,8 +1,12 @@
 // env.ts — the Worker's configuration. The README says what each value is.
+import type { IdentityBinding } from './caller';
+import type { RateLimiter } from './limiter';
 import type { Ops } from './ops';
 
 export interface Env {
   OPS: DurableObjectNamespace<Ops>;
+  LIMITER: DurableObjectNamespace<RateLimiter>;
+  IDENTITY: IdentityBinding;
   // wrangler.toml
   ENVIRONMENT: string;
   ISSUER: string;
@@ -14,6 +18,7 @@ export interface Env {
   OWNER_KEYS: string;
   API_SERVICE_KEY: string;
   BACKEND_SERVICE_KEYS: string;
+  IDENTITY_SERVICE_KEYS: string;
   ACCESS_ISSUER: string;
   ACCESS_AUD: string;
   ACCESS_KEYS: string;
