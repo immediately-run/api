@@ -15,7 +15,7 @@
   "scripts": {
     "build": "wrangler deploy --dry-run --env staging --outdir dist && wrangler deploy --dry-run --env staging --config alerts/wrangler.toml --outdir dist/alerts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
-    "test": "vitest run",
+    "test": "vitest run && node --test tools/*.test.mjs",
     "check-bindings": "python3 -I scripts/check-bindings.py && python3 -I scripts/test-bindings.py",
     "verify": "npm run typecheck && npm test && npm run check-bindings && npm run build"
   },

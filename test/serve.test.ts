@@ -63,8 +63,8 @@ describe('with a value', () => {
     expect([frozen.status, frozen.headers.get('Retry-After'), frozen.headers.get('Access-Control-Allow-Origin')]).toEqual([503, '60', PAGE]);
     await post(await flips(3, { [COMMIT]: 'local' }));
     vi.setSystemTime(START + 60_000);
-    // This build has no handler for it.
-    expect((await ask(COMMIT)).status).toBe(503);
+    // The handler here asks who is calling.
+    expect((await ask(COMMIT)).status).toBe(401);
     expect(backend).toHaveLength(1);
   });
 

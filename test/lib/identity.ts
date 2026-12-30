@@ -9,6 +9,13 @@ export async function apiToken(uid = 'github:42', over: Record<string, unknown> 
   return signJws(Object.fromEntries(Object.entries(claims).filter(([, value]) => value !== undefined)), 'JWT', await signingKey(key));
 }
 
+/** That a real browser runs the page (IDENTITY_SPEC §8). */
+export async function attestation(uid: string | undefined = 'github:42', over: Record<string, unknown> = {}, key = env.TEST.user): Promise<string> {
+  const iat = Math.floor(Date.now() / 1000);
+  const claims = { iss: env.ISSUER, aud: 'attest', iat, exp: iat + 600, jti: randomId(), sub: uid, ...over };
+  return signJws(Object.fromEntries(Object.entries(claims).filter(([, value]) => value !== undefined)), 'JWT', await signingKey(key));
+}
+
 /** Checks the question as identity does, and signs the answer. */
 export function fakeIdentity(state: { live?: boolean; down?: boolean } = {}): IdentityBinding {
   const answerTo = async (token: string, act: string) => {

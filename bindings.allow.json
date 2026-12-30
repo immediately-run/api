@@ -36,6 +36,21 @@
           "entrypoint": "Internal"
         }
       ],
+      "queues": {
+        "producers": [
+          {
+            "binding": "DELIVERIES",
+            "queue": "trigger-deliveries"
+          }
+        ],
+        "consumers": [
+          {
+            "queue": "trigger-deliveries",
+            "max_batch_size": 10,
+            "max_retries": 100
+          }
+        ]
+      },
       "migrations": [
         {
           "tag": "v1",
@@ -54,16 +69,19 @@
         "ENVIRONMENT": "production",
         "ISSUER": "https://immediately.run/_identity",
         "BACKEND_ORIGIN": "https://tinkerablebackend-tv5se4cxdq-uc.a.run.app",
-        "ALLOWED_ORIGINS": "https://immediately.run https://meridian-esg.online https://peterneumark.com"
+        "ALLOWED_ORIGINS": "https://immediately.run https://meridian-esg.online https://peterneumark.com",
+        "PERSONAL_TRIGGERS_ENABLED": "0"
       },
       "secrets": {
         "required": [
           "OPS_CALL_KEY",
+          "TRIGGER_DELIVERIES_MSG_KEY",
           "PROXY_SECRET",
           "OWNER_KEYS",
           "API_SERVICE_KEY",
           "BACKEND_SERVICE_KEYS",
           "IDENTITY_SERVICE_KEYS",
+          "IMPORTER_SERVICE_KEYS",
           "ACCESS_ISSUER",
           "ACCESS_AUD",
           "ACCESS_KEYS",
@@ -94,20 +112,38 @@
               "entrypoint": "Internal"
             }
           ],
+          "queues": {
+            "producers": [
+              {
+                "binding": "DELIVERIES",
+                "queue": "trigger-deliveries-staging"
+              }
+            ],
+            "consumers": [
+              {
+                "queue": "trigger-deliveries-staging",
+                "max_batch_size": 10,
+                "max_retries": 100
+              }
+            ]
+          },
           "vars": {
             "ENVIRONMENT": "staging",
             "ISSUER": "https://staging.immediately.run/_identity",
             "BACKEND_ORIGIN": "https://tinkerablebackend-zae4car5uq-uc.a.run.app",
-            "ALLOWED_ORIGINS": "https://staging.immediately.run https://local.immediately.run"
+            "ALLOWED_ORIGINS": "https://staging.immediately.run https://local.immediately.run",
+            "PERSONAL_TRIGGERS_ENABLED": "0"
           },
           "secrets": {
             "required": [
               "OPS_CALL_KEY",
+              "TRIGGER_DELIVERIES_MSG_KEY",
               "PROXY_SECRET",
               "OWNER_KEYS",
               "API_SERVICE_KEY",
               "BACKEND_SERVICE_KEYS",
               "IDENTITY_SERVICE_KEYS",
+              "IMPORTER_SERVICE_KEYS",
               "ACCESS_ISSUER",
               "ACCESS_AUD",
               "ACCESS_KEYS",

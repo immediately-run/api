@@ -1,11 +1,14 @@
 // worker.ts — the API Worker (plan 07 §1).
 import { preflight, withCors } from './cors';
 import type { Env } from './env';
-import { adminFlips, readFlips } from './flipRoutes';
+import { adminFlips } from './flipRoutes';
 import { currentFlips } from './flipsCache';
+import { internal } from './internal';
 import { logFailure } from './log';
 import { toBackend } from './proxy';
-import { isApiPath, routeOf, type Route, stateOf } from './routes';
+import { isApiPath } from './paths';
+import { type Route, routeOf, stateOf } from './routes';
+import { consume } from './triggers/queue';
 
 export { RateLimiter } from './limiter';
 export { Ops } from './ops';
@@ -20,14 +23,15 @@ export default {
     if (isApiPath(path)) return api(request, env, path);
     try {
       if (path === '/_admin/flips') return await adminFlips(request, env);
-      if (path === '/internal/v1/readFlips') return await readFlips(request, env);
-      return Response.json({ error: 'not-found' }, { status: 404 });
+      return (await internal(request, env, path)) ?? Response.json({ error: 'not-found' }, { status: 404 });
     } catch (error) {
       // Nothing may escape: the runtime would log the message.
-      logFailure(path === '/_admin/flips' ? 'flips-post' : 'flips-read', error);
+      logFailure(path === '/_admin/flips' ? 'flips-post' : 'internal', error);
       return unavailable();
     }
   },
+
+  queue: consume,
 } satisfies ExportedHandler<Env>;
 
 async function api(request: Request, env: Env, path: string): Promise<Response> {

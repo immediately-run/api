@@ -12,6 +12,8 @@ Tokens and calls between services follow
 |---|---|---|
 | `/api/v1/*` | is served here or goes to the backend, as the flips value says. `src/routes.ts` has the routes | as the route says |
 | `POST /internal/v1/readFlips` | the current flips value, in a signed answer | the backend, with a service token |
+| `POST /internal/v1/readRun` | what a run token allows, in a signed answer | the backend, with a service token |
+| `POST /internal/v1/import-ops` | adds what Firestore had ([tools](tools/README.md)) | the importer, with a service token and an owner's signature |
 | `GET`, `POST /_admin/flips` | shows the current flips value, or takes a new one | the owner, through Cloudflare Access |
 | anything else | 404 | |
 
@@ -38,7 +40,17 @@ build has a handler.
   being refused, and an upload that the store redirects fails.
 - **Contribute** (`src/handlers/contribute.ts`) opens a pull request or makes a commit with the user's
   GitHub token. A commit that credits somebody else first marks the repository in the `ops` object, for
-  good. **Before its flip, import the backend's marks** (IR-96 builds the import): a lost one can't be made again.
+  good. **Before its flip, [import the backend's marks](tools/README.md)**: a lost one can't be made again.
+- **Triggers** (`src/triggers`, [ASYNC_EXECUTION_SPEC](https://github.com/immediately-run/specifications/blob/main/content/specs/ASYNC_EXECUTION_SPEC.mdx) §15 to §17):
+  webhooks from outside, the operator's triggers, and below `/my` a user's own triggers and runs. All of it is in the `ops`
+  object, and every change is one transaction. A run token, its allowlist and the index of event ids had records
+  of their own in Firestore. Here they are read from the run and the trigger, so they can't be left over.
+  - A delivery that the object can't take waits in the Queue `trigger-deliveries`, for up to eight hours. Any Worker on the account can write to a
+    queue, so each message has a MAC made with `TRIGGER_DELIVERIES_MSG_KEY`, and one without it is dropped and logged.
+  - `/my` also wants an attestation token of identity's (IDENTITY_SPEC §8) in `X-IR-Attestation`. **The page must send one
+    before `PERSONAL_TRIGGERS_ENABLED` is switched on here.**
+  - Six routes and `readRun` share this data, so they flip together: `TRIGGER_ROUTES` in `src/triggers/import.ts`.
+- **`GET /tenant`** says the name and kind of the caller's tenant, which the page read from Firestore.
 - **Rate limits** are in `src/limits.ts`, one `RateLimiter` object for each key. They start empty.
 - **Who is calling** (`src/caller.ts`): an `api` token of the identity Worker, which this one asks over a
   binding. Firebase's tokens don't work here, so no route may flip before Phase 4 is done.
@@ -167,8 +179,9 @@ be done from a repository.
 
 ## Configuration
 
-In `wrangler.toml`: `ENVIRONMENT`, `ISSUER`, `BACKEND_ORIGIN` and `ALLOWED_ORIGINS` (the pages that may call
-this, with a space between them).
+In `wrangler.toml`: `ENVIRONMENT`, `ISSUER`, `BACKEND_ORIGIN`, `ALLOWED_ORIGINS` (the pages that may call
+this, with a space between them) and `PERSONAL_TRIGGERS_ENABLED`. The queues must be there before the first deployment
+(`deploy`, `queues.tf`).
 
 As secrets, set with `wrangler secret put <name> --env staging`, or without `--env` for production. The
 two environments share none of them. Some aren't secret, but they belong to the operator, so they
@@ -177,11 +190,13 @@ aren't in git.
 | Name | What it is |
 |---|---|
 | `OPS_CALL_KEY` | 32 random bytes, base64url without padding. Seals the calls to this Worker's Durable Objects |
+| `TRIGGER_DELIVERIES_MSG_KEY` | the same, for messages in the queue |
 | `PROXY_SECRET` | the secret shared with the backend, sent as `X-IR-Proxy-Auth` |
 | `OWNER_KEYS` | the owners' SSH public keys, one a line |
 | `API_SERVICE_KEY` | this Worker's private service key, a P-256 JWK |
 | `BACKEND_SERVICE_KEYS` | the backend's public service keys, a JSON list of JWKs |
 | `IDENTITY_SERVICE_KEYS` | identity's public service keys, the same |
+| `IMPORTER_SERVICE_KEYS` | the importer's public service keys, the same. `[]` except during an import |
 | `ACCESS_ISSUER` | `https://<team>.cloudflareaccess.com` |
 | `ACCESS_AUD` | the audience tag of the Access application in front of `/_admin` |
 | `ACCESS_KEYS` | what `<ACCESS_ISSUER>/cdn-cgi/access/certs` answers |

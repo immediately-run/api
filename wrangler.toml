@@ -35,6 +35,16 @@ binding = "IDENTITY"
 service = "identity"
 entrypoint = "Internal"
 
+# Deliveries that the ops object couldn't take at once. deploy/infra/cloudflare/queues.tf makes the queues.
+[[queues.producers]]
+binding = "DELIVERIES"
+queue = "trigger-deliveries"
+
+[[queues.consumers]]
+queue = "trigger-deliveries"
+max_batch_size = 10
+max_retries = 100
+
 # Inherited by every environment.
 [[migrations]]
 tag = "v1"
@@ -50,10 +60,12 @@ ISSUER = "https://immediately.run/_identity"
 BACKEND_ORIGIN = "https://tinkerablebackend-tv5se4cxdq-uc.a.run.app"
 # The pages that may call this. The kiosks have no sign-in, but they read and send telemetry.
 ALLOWED_ORIGINS = "https://immediately.run https://meridian-esg.online https://peterneumark.com"
+# Whether users may have triggers of their own (ASYNC_EXECUTION_SPEC R-AX-47). Off also stops those that are there.
+PERSONAL_TRIGGERS_ENABLED = "0"
 
 # Only names. The README says what each one is.
 [secrets]
-required = ["OPS_CALL_KEY", "PROXY_SECRET", "OWNER_KEYS", "API_SERVICE_KEY", "BACKEND_SERVICE_KEYS", "IDENTITY_SERVICE_KEYS", "ACCESS_ISSUER", "ACCESS_AUD", "ACCESS_KEYS", "ACCESS_EMAIL"]
+required = ["OPS_CALL_KEY", "TRIGGER_DELIVERIES_MSG_KEY", "PROXY_SECRET", "OWNER_KEYS", "API_SERVICE_KEY", "BACKEND_SERVICE_KEYS", "IDENTITY_SERVICE_KEYS", "IMPORTER_SERVICE_KEYS", "ACCESS_ISSUER", "ACCESS_AUD", "ACCESS_KEYS", "ACCESS_EMAIL"]
 
 [env.staging]
 name = "api-staging"
@@ -73,11 +85,21 @@ binding = "IDENTITY"
 service = "identity-staging"
 entrypoint = "Internal"
 
+[[env.staging.queues.producers]]
+binding = "DELIVERIES"
+queue = "trigger-deliveries-staging"
+
+[[env.staging.queues.consumers]]
+queue = "trigger-deliveries-staging"
+max_batch_size = 10
+max_retries = 100
+
 [env.staging.vars]
 ENVIRONMENT = "staging"
 ISSUER = "https://staging.immediately.run/_identity"
 BACKEND_ORIGIN = "https://tinkerablebackend-zae4car5uq-uc.a.run.app"
 ALLOWED_ORIGINS = "https://staging.immediately.run https://local.immediately.run"
+PERSONAL_TRIGGERS_ENABLED = "0"
 
 [env.staging.secrets]
-required = ["OPS_CALL_KEY", "PROXY_SECRET", "OWNER_KEYS", "API_SERVICE_KEY", "BACKEND_SERVICE_KEYS", "IDENTITY_SERVICE_KEYS", "ACCESS_ISSUER", "ACCESS_AUD", "ACCESS_KEYS", "ACCESS_EMAIL"]
+required = ["OPS_CALL_KEY", "TRIGGER_DELIVERIES_MSG_KEY", "PROXY_SECRET", "OWNER_KEYS", "API_SERVICE_KEY", "BACKEND_SERVICE_KEYS", "IDENTITY_SERVICE_KEYS", "IMPORTER_SERVICE_KEYS", "ACCESS_ISSUER", "ACCESS_AUD", "ACCESS_KEYS", "ACCESS_EMAIL"]

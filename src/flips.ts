@@ -7,7 +7,7 @@ import { type Flips, isRouteId, STATES } from './routes';
 const FIELDS = ['env', 'iss', 'version', 'routes'];
 
 /** One public key a line, as in an `authorized_keys` file. */
-const ownerKeys = (env: Env): string[] => need(env, 'OWNER_KEYS').split('\n').map((line) => line.trim()).filter(Boolean);
+export const ownerKeys = (env: Env): string[] => need(env, 'OWNER_KEYS').split('\n').map((line) => line.trim()).filter(Boolean);
 
 /** A value that an owner signed for this environment, or why it can't be taken. */
 export async function checkFlips(signed: OwnerSigned, env: Env): Promise<{ version: number; routes: Flips } | 'not-signed' | 'malformed'> {

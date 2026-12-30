@@ -39,6 +39,8 @@ const REQUESTS: readonly [string, string][] = [
   ['GET /my/triggers/t1/runs', '* /my/*'],
   ['POST /my/runs/lease', '* /my/*'],
   ['POST /my/runs/r1/complete', '* /my/*'],
+  // Only here: the host read Firestore itself.
+  ['GET /tenant', 'GET /tenant'],
 ];
 const find = (request: string) => {
   const [method, path] = request.split(' ') as [string, string];
@@ -48,7 +50,7 @@ const find = (request: string) => {
 describe('the routing table', () => {
   it.each(REQUESTS)('has %s', (request, id) => expect(find(request)).toBe(id));
 
-  it('has nothing that the backend doesn’t', () => {
+  it('has nothing else', () => {
     expect(new Set(REQUESTS.map(([, id]) => id))).toEqual(new Set(ROUTES.map((route) => route.id)));
     expect(new Set(ROUTES.map((route) => route.id)).size).toBe(ROUTES.length);
   });

@@ -4,7 +4,11 @@ import alerts from '../alerts/worker';
 import type { Env } from '../src/env';
 import { forgetFlips } from '../src/flipsCache';
 import { callOps, opsId } from '../src/objects';
+import { TRIGGER_ROUTES } from '../src/triggers/import';
+import worker from '../src/worker';
 import { call, env } from './lib/env';
+import { fakeIdentity } from './lib/identity';
+import { flipHere, PAGE } from './lib/local';
 import { leaksOf, SECRETS, secretRequest } from './lib/noSecrets';
 import { accessToken, ask, flips, post } from './lib/people';
 
@@ -93,6 +97,43 @@ describe('the API Worker logs no secret', () => {
   it('and the runtime doesn’t log requests by itself', () => {
     expect(env.TEST.configs).not.toHaveLength(0);
     for (const { observability } of env.TEST.configs) expect(observability).toMatchObject({ enabled: true, head_sampling_rate: 1, logs: { invocation_logs: false } });
+  });
+});
+
+describe('the routes of triggers log no secret', () => {
+  beforeEach(async () => {
+    await flipHere(...TRIGGER_ROUTES);
+    await callOps(env, 'createTrigger', { endpointId: 'ep_1', tenantId: 'public', triggerId: 't', program: 'x', pin: 'x', signing: 'none', secret: `${SECRETS.query}${SECRETS.body}`, previousSecret: null, previousSecretUntil: null, createdAt: 1, own: null });
+  });
+  afterEach(() => reset());
+  const own = Object.fromEntries(env.TEST.wrangler.secrets.required.map((name) => [name, env[name]]));
+  const at = (path: string, headers = {}, method = 'POST') => secretRequest(`https://api.example${path}`, method, headers);
+  const delivery = (headers = {}) => at('/api/v1/triggers/ep_1/deliveries', { 'x-ir-secret': `${SECRETS.query}${SECRETS.body}`, 'x-ir-event-id': `${SECRETS.cookie}`, ...headers });
+  const down = { OPS_CALL_KEY: '' };
+  /** The object can say where it goes, and then can't take it. */
+  const failing = () => runInDurableObject(env.OPS.get(opsId(env)), (ops) => {
+    ops.verbs.deliver = () => {
+      throw new Error(`constraint failed: ${SECRETS.body}`);
+    };
+  });
+
+  it.each<[string, number, number, () => Request | Promise<Request>, Partial<Env>?]>([
+    ['takes a delivery', 202, 0, () => delivery()],
+    ['refuses a delivery', 404, 0, () => delivery({ 'x-ir-secret': `${SECRETS.cookie}` })],
+    ['can’t read an endpoint', 503, 1, () => delivery(), down],
+    // The object says so too.
+    ['can neither store nor queue a delivery', 503, 3, async () => (await failing(), delivery()), { DELIVERIES: { send: async (message: unknown) => Promise.reject(new Error(JSON.stringify(message))) } as unknown as Env['DELIVERIES'] }],
+    ['refuses a caller of /my', 403, 0, () => at('/api/v1/my/triggers', { origin: PAGE }), { PERSONAL_TRIGGERS_ENABLED: '1' }],
+  ])('when it %s', async (_, status, count, request, over) => {
+    const ready = await request();
+    let answer: Response | undefined;
+    const { leaks, lines } = await leaksOf(async () => (answer = await call(ready, { IDENTITY: fakeIdentity(), ...over })), own);
+    expect([answer?.status, leaks, lines.length]).toEqual([status, [], count]);
+  });
+
+  it('when a queued message is somebody else’s', async () => {
+    const { leaks, lines } = await leaksOf(() => worker.queue({ queue: 'q', messages: [{ body: { body: SECRETS.body, mac: SECRETS.query }, ack: () => {} }] } as unknown as MessageBatch, env), own);
+    expect([leaks, lines]).toEqual([[], ['{"security":"api:foreign-queue-message","queue":"q"}']]);
   });
 });
 

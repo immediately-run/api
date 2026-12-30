@@ -6,6 +6,10 @@
 import type { Env } from './env';
 import * as contribute from './handlers/contribute';
 import * as lfs from './handlers/lfs';
+import * as myTriggers from './handlers/myTriggers';
+import * as tenants from './handlers/tenants';
+import * as triggers from './handlers/triggers';
+import { isApiPath, matches, segmentsOf } from './paths';
 
 export type Handler = (request: Request, env: Env) => Promise<Response>;
 
@@ -31,8 +35,6 @@ export interface Route {
   atLeast?: Exclude<State, 'proxy'>;
 }
 
-const PREFIX = '/api/v1/';
-
 export const ROUTES: readonly Route[] = [
   // Group 1. `/telemetry/me` moves later, with erasure (Phase 8).
   { id: 'POST /telemetry', store: true },
@@ -47,13 +49,15 @@ export const ROUTES: readonly Route[] = [
   { id: 'POST /contribute/pr', store: true, handler: contribute.pullRequest },
   { id: 'POST /contribute/commit', store: true, handler: contribute.commit },
   // Group 4
-  { id: 'POST /triggers/:endpointId/deliveries', store: true },
-  { id: 'POST /triggers', store: true },
-  { id: 'DELETE /triggers/:endpointId', store: true },
-  { id: 'POST /triggers/:endpointId/rotate', store: true },
+  { id: 'POST /triggers/:endpointId/deliveries', store: true, handler: triggers.deliver },
+  { id: 'POST /triggers', store: true, handler: triggers.create },
+  { id: 'DELETE /triggers/:endpointId', store: true, handler: triggers.remove },
+  { id: 'POST /triggers/:endpointId/rotate', store: true, handler: triggers.rotate },
   // A user's own triggers and runs. The plan doesn't name them. They share the stores of group 4,
   // and one entry keeps them together, because a store has one writer.
-  { id: '* /my/*', store: true },
+  { id: '* /my/*', store: true, handler: myTriggers.handle },
+  // The backend has no such route: the host read Firestore itself.
+  { id: 'GET /tenant', store: true, handler: tenants.display },
   // Group 5
   { id: 'POST /preauth', store: true },
   { id: 'POST /evidence/export', store: true },
@@ -76,28 +80,11 @@ export const ROUTES: readonly Route[] = [
 
 export const isRouteId = (id: string): boolean => ROUTES.some((route) => route.id === id);
 
-/** Express ignores case, so `/API/v1/…` reaches the backend's routes too. */
-export const isApiPath = (path: string): boolean => path.toLowerCase().startsWith(PREFIX);
-
-/**
- * The route of a request, matched as Express does it: no difference between upper and lower case,
- * one slash at the end is ignored, and HEAD is a GET. Null for a path that the table doesn't have.
- */
+/** The route of a request. HEAD is a GET. Null for a path that the table doesn't have. */
 export function routeOf(method: string, path: string): Route | null {
   if (!isApiPath(path)) return null;
-  const segments = path.slice(PREFIX.length).replace(/\/$/, '').split('/');
-  const verb = method === 'HEAD' ? 'GET' : method;
-  return ROUTES.find((route) => matches(route.id, verb, segments)) ?? null;
-}
-
-function matches(id: string, verb: string, segments: readonly string[]): boolean {
-  const [wanted, pattern] = id.split(' /') as [string, string];
-  if (wanted !== '*' && wanted !== verb) return false;
-  const parts = pattern.split('/');
-  const open = parts.at(-1) === '*';
-  if (open) parts.pop();
-  if (open ? segments.length < parts.length : segments.length !== parts.length) return false;
-  return parts.every((part, i) => (part.startsWith(':') ? segments[i] !== '' : part === segments[i]?.toLowerCase()));
+  const segments = segmentsOf(path);
+  return ROUTES.find((route) => matches(route.id, method === 'HEAD' ? 'GET' : method, segments)) ?? null;
 }
 
 /** Where to serve a route by the current value, or `refused`. `flips` is null if there is none to read. */

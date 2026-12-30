@@ -1,5 +1,6 @@
 // proxy.ts — pass a request on to the backend, and say honestly who sent it (plan 07 §1.2).
 import { type Env, need } from './env';
+import { isSame } from './same';
 
 /**
  * What a client could use to pose as somebody else, or as us. The backend believes the
@@ -7,6 +8,13 @@ import { type Env, need } from './env';
  * `x-appengine-`. It reads no cookie, and Access puts its own on this hostname.
  */
 const DROPPED = /^(x-ir-client-.*|x-ir-proxy-auth|cf-.*|x-forwarded-.*|forwarded|x-real-ip|true-client-ip|x-client-geo-location|x-appengine-.*|cookie)$/;
+
+/** Who sent this. Webhooks to the backend's old address come through it, and it says whose they are. */
+export async function clientAddress(request: Request, env: Env): Promise<string> {
+  const proof = request.headers.get('X-IR-Proxy-Auth');
+  const passedOn = proof !== null && (await isSame(proof, need(env, 'PROXY_SECRET')));
+  return (passedOn ? request.headers.get('X-IR-Client-IP') : request.headers.get('CF-Connecting-IP')) ?? 'unknown';
+}
 
 export async function toBackend(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
