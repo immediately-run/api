@@ -1,0 +1,81 @@
+{
+  "configs": {
+    "wrangler.toml": {
+      "name": "api",
+      "main": "src/worker.ts",
+      "compatibility_date": "2026-11-01",
+      "compatibility_flags": [
+        "global_fetch_strictly_public"
+      ],
+      "workers_dev": false,
+      "preview_urls": false,
+      "durable_objects": {
+        "bindings": [
+          {
+            "name": "OPS",
+            "class_name": "Ops"
+          }
+        ]
+      },
+      "migrations": [
+        {
+          "tag": "v1",
+          "new_sqlite_classes": [
+            "Ops"
+          ]
+        }
+      ],
+      "vars": {
+        "ENVIRONMENT": "production",
+        "ISSUER": "https://immediately.run/_identity",
+        "BACKEND_ORIGIN": "https://tinkerablebackend-tv5se4cxdq-uc.a.run.app"
+      },
+      "secrets": {
+        "required": [
+          "OPS_CALL_KEY",
+          "PROXY_SECRET",
+          "OWNER_KEYS",
+          "API_SERVICE_KEY",
+          "BACKEND_SERVICE_KEYS",
+          "ACCESS_ISSUER",
+          "ACCESS_AUD",
+          "ACCESS_KEYS",
+          "ACCESS_EMAIL"
+        ]
+      },
+      "env": {
+        "staging": {
+          "name": "api-staging",
+          "workers_dev": false,
+          "preview_urls": false,
+          "durable_objects": {
+            "bindings": [
+              {
+                "name": "OPS",
+                "class_name": "Ops"
+              }
+            ]
+          },
+          "vars": {
+            "ENVIRONMENT": "staging",
+            "ISSUER": "https://staging.immediately.run/_identity",
+            "BACKEND_ORIGIN": "https://tinkerablebackend-zae4car5uq-uc.a.run.app"
+          },
+          "secrets": {
+            "required": [
+              "OPS_CALL_KEY",
+              "PROXY_SECRET",
+              "OWNER_KEYS",
+              "API_SERVICE_KEY",
+              "BACKEND_SERVICE_KEYS",
+              "ACCESS_ISSUER",
+              "ACCESS_AUD",
+              "ACCESS_KEYS",
+              "ACCESS_EMAIL"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

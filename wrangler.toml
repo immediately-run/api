@@ -1,0 +1,47 @@
+# The API Worker (hq, plans/cloudflare-migration/07-backend.md §1).
+#
+# The top level is production, [env.staging] is staging. They share no secret and no key.
+# There is no route here: every route is in deploy/infra/cloudflare, and the operator applies it.
+# bindings.allow.json pins this file, so a change here is a change there (scripts/bindings.md).
+name = "api"
+main = "src/worker.ts"
+compatibility_date = "2026-11-01"
+# A fetch to one of our own hostnames goes through Access and the WAF, not straight to a Worker.
+compatibility_flags = ["global_fetch_strictly_public"]
+workers_dev = false
+preview_urls = false
+
+[[durable_objects.bindings]]
+name = "OPS"
+class_name = "Ops"
+
+# Inherited by every environment.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Ops"]
+
+[vars]
+ENVIRONMENT = "production"
+ISSUER = "https://immediately.run/_identity"
+BACKEND_ORIGIN = "https://tinkerablebackend-tv5se4cxdq-uc.a.run.app"
+
+# Only names. The README says what each one is.
+[secrets]
+required = ["OPS_CALL_KEY", "PROXY_SECRET", "OWNER_KEYS", "API_SERVICE_KEY", "BACKEND_SERVICE_KEYS", "ACCESS_ISSUER", "ACCESS_AUD", "ACCESS_KEYS", "ACCESS_EMAIL"]
+
+[env.staging]
+name = "api-staging"
+workers_dev = false
+preview_urls = false
+
+[[env.staging.durable_objects.bindings]]
+name = "OPS"
+class_name = "Ops"
+
+[env.staging.vars]
+ENVIRONMENT = "staging"
+ISSUER = "https://staging.immediately.run/_identity"
+BACKEND_ORIGIN = "https://tinkerablebackend-zae4car5uq-uc.a.run.app"
+
+[env.staging.secrets]
+required = ["OPS_CALL_KEY", "PROXY_SECRET", "OWNER_KEYS", "API_SERVICE_KEY", "BACKEND_SERVICE_KEYS", "ACCESS_ISSUER", "ACCESS_AUD", "ACCESS_KEYS", "ACCESS_EMAIL"]

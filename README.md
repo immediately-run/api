@@ -1,0 +1,108 @@
+# api
+
+The API Worker of [immediately.run](https://immediately.run), and the small Workers beside it. It is
+the one address for `/api/v1`. The routes move here from the backend one at a time; until a route has
+moved, this Worker passes its requests on.
+
+The plan is [`hq`, Phase 7](https://github.com/immediately-run/hq/blob/main/plans/cloudflare-migration/07-backend.md).
+Tokens and calls between services follow
+[IDENTITY_SPEC](https://github.com/immediately-run/specifications/blob/main/content/specs/IDENTITY_SPEC.mdx) §4 to §7.
+
+| Path | What it does | Who may call it |
+|---|---|---|
+| `/api/v1/*` | goes to the backend. `src/routes.ts` has the routes | as the backend says |
+| `POST /internal/v1/readFlips` | the current flips value, in a signed answer | the backend, with a service token |
+| `GET`, `POST /_admin/flips` | shows the current flips value, or takes a new one | the owner, through Cloudflare Access |
+| anything else | 404 | |
+
+## Things to know
+
+- **The backend believes `X-IR-Client-IP` and `X-IR-Client-Country`** if `X-IR-Proxy-Auth` is right. So
+  `src/proxy.ts` removes whatever a client could use to fake them, and sets them from what Cloudflare says.
+- **A Durable Object answers only its own Worker.** Any Worker on the account can bind the namespace, so
+  each call carries a MAC made with `OPS_CALL_KEY`. Extend `SealedObject` and add verbs, never methods.
+  `test/sealed.test.ts` goes through every exported class.
+- **`src/objects.ts` is the only place that names an object.**
+- **Never log a message or a request.** `logFailure` writes where it failed and the kind of error.
+
+## Flips
+
+The flips value says for each route whether it is still the backend's (`proxy`), closed for a cutover
+(`frozen`) or served here (`local`). An owner signs it. The `ops` object keeps the newest one and
+refuses every older one. The backend reads it every 30 seconds.
+
+**So far it changes nothing here:** every route is passed on. IR-99 makes this Worker obey it.
+
+```json
+{
+  "env": "staging",
+  "iss": "https://staging.immediately.run/_identity",
+  "version": 1,
+  "routes": { "POST /lfs/batch": "local" }
+}
+```
+
+A route that isn't named is `proxy`, so the first value has empty `routes`. The names are the ids in
+`src/routes.ts`. `version` goes up with every value.
+
+To sign and post one, with an owner's SSH key:
+
+```sh
+ssh-keygen -Y sign -n ir-flips -f ~/.ssh/<owner key> flips.json
+jq -n --rawfile document flips.json --rawfile signature flips.json.sig '{$document, $signature}' > signed.json
+cloudflared access curl https://<this Worker's hostname>/_admin/flips --json @signed.json
+```
+
+| Answer | Meaning |
+|---|---|
+| 200 | it is the current value now, or was already |
+| 403 `forbidden` | Access didn't let you through as the owner |
+| 403 `not-signed` | no owner signed it for this environment and issuer |
+| 409 `not-newer` | there is a value with this version or a higher one |
+| 413 `too-long` | it is longer than 32 KB |
+| 422 `malformed` | a field, a route or a state doesn't exist |
+
+## Configuration
+
+In `wrangler.toml`: `ENVIRONMENT`, `ISSUER` and `BACKEND_ORIGIN`.
+
+As secrets, set with `wrangler secret put <name> --env staging`, or without `--env` for production. The
+two environments share none of them. Some aren't secret, but they belong to the operator, so they
+aren't in git.
+
+| Name | What it is |
+|---|---|
+| `OPS_CALL_KEY` | 32 random bytes, base64url without padding. Seals the calls to the `ops` object |
+| `PROXY_SECRET` | the secret shared with the backend, sent as `X-IR-Proxy-Auth` |
+| `OWNER_KEYS` | the owners' SSH public keys, one a line |
+| `API_SERVICE_KEY` | this Worker's private service key, a P-256 JWK |
+| `BACKEND_SERVICE_KEYS` | the backend's public service keys, a JSON list of JWKs |
+| `ACCESS_ISSUER` | `https://<team>.cloudflareaccess.com` |
+| `ACCESS_AUD` | the audience tag of the Access application in front of `/_admin` |
+| `ACCESS_KEYS` | what `<ACCESS_ISSUER>/cdn-cgi/access/certs` answers |
+| `ACCESS_EMAIL` | the owner's address, as Access knows it |
+
+If one is missing, whatever needs it answers 503. **Access changes its keys every six weeks,** and
+`/_admin/flips` refuses everything until `ACCESS_KEYS` is updated.
+
+There is no route in `wrangler.toml`. Routes, DNS and the Access application are in `deploy`, and the
+operator applies them.
+
+## Development
+
+```sh
+npm ci
+npm run verify          # all of the following
+npm run typecheck
+npm test                # in the Workers runtime, with keys made for each run
+npm run check-bindings  # wrangler.toml against bindings.allow.json; see scripts/bindings.md
+npm run build           # bundles staging and deploys nothing
+```
+
+To run it on your machine, put the secrets into `.dev.vars`, made for that machine, and run
+`npx wrangler dev --env staging`.
+
+`@immediately-run/edge-auth` isn't on npm yet, so it is installed from `vendor/`. When IR-32 has
+published it, depend on the published version and delete `vendor/`.
+
+If `npm install` stops with `edgesOut`, run it once with `--legacy-peer-deps`. `npm ci` isn't affected.

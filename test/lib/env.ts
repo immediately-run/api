@@ -1,0 +1,12 @@
+// env.ts — the Worker's environment under test, and the private halves of the keys it trusts.
+import { env as raw } from 'cloudflare:workers';
+import type { Env } from '../../src/env';
+import worker from '../../src/worker';
+
+type Jwk = JsonWebKey & { kid: string; alg: string };
+export interface TestEnv extends Env {
+  TEST: { api: Jwk; backend: Jwk; access: Jwk; stranger: Jwk; owner: Jwk; notOwner: Jwk; wrangler: { durable_objects: { bindings: { name: string; class_name: string }[] } } };
+}
+export const env = raw as unknown as TestEnv;
+
+export const call = (request: Request, over: Partial<Env> = {}): Promise<Response> => worker.fetch(request as Request<unknown, IncomingRequestCfProperties>, { ...env, ...over });
