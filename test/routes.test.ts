@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ROUTES, routeOf } from '../src/routes';
+import { isStep, type Route, ROUTES, routeOf, type State, stateOf } from '../src/routes';
 
 /** One request for every route that the backend serves (its `app.ts` and `personalTriggerRoutes.ts` at 99a96e6), and the entry it must find. */
 const REQUESTS: readonly [string, string][] = [
@@ -53,7 +53,14 @@ describe('the routing table', () => {
     expect(new Set(ROUTES.map((route) => route.id)).size).toBe(ROUTES.length);
   });
 
-  it('passes every route on', () => expect(ROUTES.every((route) => route.serve === 'proxy')).toBe(true));
+  it('says which routes write to a store with one writer', () => {
+    // Plan 07 §1.4: groups 1, 3, 4 and 5. A wrong `false` here would let a moved store be opened again.
+    expect(ROUTES.filter((route) => !route.store).map((route) => route.id)).toEqual([
+      'POST /lfs/batch', 'POST /lfs/object', 'POST /lfs/upload', 'GET /evidence/keys', 'POST /net-fetch', 'POST /net-fetch-stream',
+      'POST /auth/:provider/state', 'POST /auth/:provider/callback', 'POST /auth/:provider/link', 'POST /auth/:provider/unlink', 'POST /auth/google/renew',
+      'GET /auth/links', 'GET /auth/providers', 'POST /accounts/provision', 'GET /users/:provider/:login',
+    ]);
+  });
 
   it('matches as Express does', () => {
     expect(routeOf('POST', '/API/v1/Contribute/COMMIT/')?.id).toBe('POST /contribute/commit');
@@ -65,4 +72,35 @@ describe('the routing table', () => {
   });
 
   it('knows only paths below /api/v1', () => expect(routeOf('POST', '/telemetry')).toBeNull());
+});
+
+describe('where a route is served', () => {
+  const route = (change: Partial<Route>): Route => ({ id: 'POST /x', store: true, ...change });
+  const states: State[] = ['proxy', 'frozen', 'local'];
+
+  it('is what the value says, and `proxy` if it says nothing', () => {
+    for (const store of [true, false]) {
+      for (const state of states) expect(stateOf(route({ store }), { 'POST /x': state })).toBe(state);
+      expect(stateOf(route({ store }), {})).toBe('proxy');
+    }
+  });
+
+  it('is nowhere without a value, for a route with a store, and the backend for the others', () => {
+    expect(stateOf(route({}), null)).toBe('refused');
+    expect(stateOf(route({ atLeast: 'local' }), null)).toBe('refused');
+    expect(stateOf(route({ store: false }), null)).toBe('proxy');
+  });
+
+  it('never goes back behind what this build knows, whatever the value says', () => {
+    expect(states.map((state) => stateOf(route({ atLeast: 'frozen' }), { 'POST /x': state }))).toEqual(['frozen', 'frozen', 'local']);
+    expect(states.map((state) => stateOf(route({ atLeast: 'local' }), { 'POST /x': state }))).toEqual(['local', 'local', 'local']);
+    expect(stateOf(route({ atLeast: 'frozen' }), {})).toBe('frozen');
+  });
+
+  it('moves one step forward if there is a store, and anywhere if not', () => {
+    const allowed = (id: string) => states.map((from) => states.filter((to) => isStep({ [id]: from }, { [id]: to })));
+    expect(allowed('POST /contribute/commit')).toEqual([['proxy', 'frozen'], ['frozen', 'local'], ['local']]);
+    expect(allowed('POST /lfs/batch')).toEqual([states, states, states]);
+    expect(isStep({ 'POST /contribute/commit': 'local' }, {})).toBe(false);
+  });
 });

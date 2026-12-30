@@ -7,6 +7,7 @@ export interface Env {
   ENVIRONMENT: string;
   ISSUER: string;
   BACKEND_ORIGIN: string;
+  ALLOWED_ORIGINS: string;
   // secrets
   OPS_CALL_KEY: string;
   PROXY_SECRET: string;

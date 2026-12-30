@@ -34,6 +34,8 @@ new_sqlite_classes = ["Ops"]
 ENVIRONMENT = "production"
 ISSUER = "https://immediately.run/_identity"
 BACKEND_ORIGIN = "https://tinkerablebackend-tv5se4cxdq-uc.a.run.app"
+# The pages that may call this. The kiosks have no sign-in, but they read and send telemetry.
+ALLOWED_ORIGINS = "https://immediately.run https://meridian-esg.online https://peterneumark.com"
 
 # Only names. The README says what each one is.
 [secrets]
@@ -52,6 +54,7 @@ class_name = "Ops"
 ENVIRONMENT = "staging"
 ISSUER = "https://staging.immediately.run/_identity"
 BACKEND_ORIGIN = "https://tinkerablebackend-zae4car5uq-uc.a.run.app"
+ALLOWED_ORIGINS = "https://staging.immediately.run https://local.immediately.run"
 
 [env.staging.secrets]
 required = ["OPS_CALL_KEY", "PROXY_SECRET", "OWNER_KEYS", "API_SERVICE_KEY", "BACKEND_SERVICE_KEYS", "ACCESS_ISSUER", "ACCESS_AUD", "ACCESS_KEYS", "ACCESS_EMAIL"]

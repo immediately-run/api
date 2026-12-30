@@ -2,10 +2,11 @@ import { reset, runInDurableObject } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import alerts from '../alerts/worker';
 import type { Env } from '../src/env';
+import { forgetFlips } from '../src/flipsCache';
 import { callOps, opsId } from '../src/objects';
 import { call, env } from './lib/env';
 import { leaksOf, SECRETS, secretRequest } from './lib/noSecrets';
-import { accessToken, ask } from './lib/people';
+import { accessToken, ask, flips, post } from './lib/people';
 
 describe('the log test', () => {
   const request = secretRequest('https://api.example/api/v1/telemetry');
@@ -37,7 +38,11 @@ describe('the log test', () => {
 });
 
 describe('the API Worker logs no secret', () => {
-  beforeEach(() => void vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('ok')));
+  beforeEach(async () => {
+    forgetFlips();
+    await post(await flips(1));
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('ok'));
+  });
   afterEach(() => reset());
 
   const at = (path: string, headers = {}, method = 'POST') => secretRequest(`https://api.example${path}`, method, headers);
@@ -48,6 +53,7 @@ describe('the API Worker logs no secret', () => {
   it.each<[string, number, () => Request | Promise<Request>, Partial<Env>?]>([
     ['passes a request on', 200, () => at('/api/v1/telemetry')],
     ['has no such path', 404, () => at('/elsewhere')],
+    ['can’t read the flips value', 503, () => at('/api/v1/telemetry'), { OWNER_KEYS: broken }],
     ['has no proxy secret', 503, () => at('/api/v1/telemetry'), { PROXY_SECRET: '' }],
     ['refuses a stranger at the admin route', 403, () => at('/_admin/flips')],
     ['refuses the owner’s bad value', 400, async () => at('/_admin/flips', { 'cf-access-jwt-assertion': await accessToken() })],

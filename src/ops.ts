@@ -2,9 +2,10 @@
 // So far that is the flips value and the service tokens that were used up.
 import type { OwnerSigned } from '@immediately-run/edge-auth';
 import { checkFlips } from './flips';
+import { type Flips, isStep } from './routes';
 import { SealedObject } from './sealed';
 
-export type Posted = { version: number } | 'not-signed' | 'malformed' | 'not-newer';
+export type Posted = { version: number } | 'not-signed' | 'malformed' | 'not-newer' | 'not-a-step';
 
 export class Ops extends SealedObject {
   readonly className = 'Ops';
@@ -21,9 +22,12 @@ export class Ops extends SealedObject {
       // From here on nothing waits, so no other post comes between the comparison and the write.
       const { sql } = this.#tables();
       const [current] = sql.exec<{ version: number; document: string }>('SELECT version, document FROM flips').toArray();
-      if (current && checked.version <= current.version) return signed.document === current.document ? checked : 'not-newer';
+      if (current && checked.version <= current.version) return signed.document === current.document ? { version: checked.version } : 'not-newer';
+      // Only a value that this function took is ever in the table, so it can be read as one. The first
+      // value has nothing before it: after a loss of this object the owner posts where things stand.
+      if (current && !isStep((JSON.parse(current.document) as { routes: Flips }).routes, checked.routes)) return 'not-a-step';
       sql.exec('INSERT OR REPLACE INTO flips (one, version, document, signature) VALUES (1, ?, ?, ?)', checked.version, signed.document, signed.signature);
-      return checked;
+      return { version: checked.version };
     },
 
     /** The newest value with its signature, or null before the first post. */

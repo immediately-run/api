@@ -10,7 +10,7 @@ Tokens and calls between services follow
 
 | Path | What it does | Who may call it |
 |---|---|---|
-| `/api/v1/*` | goes to the backend. `src/routes.ts` has the routes | as the backend says |
+| `/api/v1/*` | is served here or goes to the backend, as the flips value says. `src/routes.ts` has the routes | as the route says |
 | `POST /internal/v1/readFlips` | the current flips value, in a signed answer | the backend, with a service token |
 | `GET`, `POST /_admin/flips` | shows the current flips value, or takes a new one | the owner, through Cloudflare Access |
 | anything else | 404 | |
@@ -33,7 +33,15 @@ The flips value says for each route whether it is still the backend's (`proxy`),
 (`frozen`) or served here (`local`). An owner signs it. The `ops` object keeps the newest one and
 refuses every older one. The backend reads it every 30 seconds.
 
-**So far it changes nothing here:** every route is passed on. IR-99 makes this Worker obey it.
+This Worker reads it every 30 seconds. **Post the first value before you deploy this:** without a value
+that it can read, every route that writes to a store answers 503. The other routes go to the backend then.
+
+- A route with a store (`store: true` in `src/routes.ts`) moves one step at a time, `proxy` → `frozen` →
+  `local`, and never back. A route that a value leaves out is `proxy`, so forgetting one is refused as well.
+- Any other route may move to any state.
+- After a flip or a freeze, wait two minutes and probe before you go on.
+- After a production flip of a route with a store, set its `atLeast` in `src/routes.ts`. Then no build ever
+  goes back behind it, whatever value it reads.
 
 ```json
 {
@@ -61,6 +69,7 @@ cloudflared access curl https://<this Worker's hostname>/_admin/flips --json @si
 | 403 `forbidden` | Access didn't let you through as the owner |
 | 403 `not-signed` | no owner signed it for this environment and issuer |
 | 409 `not-newer` | there is a value with this version or a higher one |
+| 409 `not-a-step` | a route with a store would go back or skip `frozen` |
 | 413 `too-long` | it is longer than 32 KB |
 | 422 `malformed` | a field, a route or a state doesn't exist |
 
@@ -114,7 +123,8 @@ be done from a repository.
 
 ## Configuration
 
-In `wrangler.toml`: `ENVIRONMENT`, `ISSUER` and `BACKEND_ORIGIN`.
+In `wrangler.toml`: `ENVIRONMENT`, `ISSUER`, `BACKEND_ORIGIN` and `ALLOWED_ORIGINS` (the pages that may call
+this, with a space between them).
 
 As secrets, set with `wrangler secret put <name> --env staging`, or without `--env` for production. The
 two environments share none of them. Some aren't secret, but they belong to the operator, so they

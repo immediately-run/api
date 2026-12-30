@@ -39,6 +39,21 @@ describe('the ops object', () => {
     expect(await current()).toEqual(third);
   });
 
+  it('refuses to move a route with a store back, or past `frozen`, and takes a stateless one back', async () => {
+    const [commit, lfs] = ['POST /contribute/commit', 'POST /lfs/batch'];
+    const refused = [409, { error: 'not-a-step' }];
+    await post(await flips(1, { [lfs]: 'local' }));
+    expect(await outcome(await post(await flips(2, { [commit]: 'local' })))).toEqual(refused);
+    expect((await post(await flips(2, { [commit]: 'frozen', [lfs]: 'proxy' }))).status).toBe(200);
+    expect((await post(await flips(3, { [commit]: 'local' }))).status).toBe(200);
+    for (const back of [{ [commit]: 'frozen' }, { [commit]: 'proxy' }, {}]) expect(await outcome(await post(await flips(4, back)))).toEqual(refused);
+    expect(await current()).toEqual(await flips(3, { [commit]: 'local' }));
+  });
+
+  it('takes any state as the first value, for the day when this object was lost', async () => {
+    expect((await post(await flips(9, { 'POST /contribute/commit': 'local' }))).status).toBe(200);
+  });
+
   it('refuses another value with the same version, and takes the same one again', async () => {
     const value = await flips(4);
     await post(value);

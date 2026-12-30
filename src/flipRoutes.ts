@@ -15,7 +15,7 @@ const refuse = (refusal: Refusal): Response =>
 /** Far more than every route needs, and far below what an answer may hold. */
 const MAX_FLIPS = 32 * 1024;
 
-const POST_STATUS: Record<Extract<Posted, string>, number> = { 'not-signed': 403, malformed: 422, 'not-newer': 409 };
+const POST_STATUS: Record<Extract<Posted, string>, number> = { 'not-signed': 403, malformed: 422, 'not-newer': 409, 'not-a-step': 409 };
 
 /** GET: the current value. POST: a new one. The answers say what is wrong, because only the owner sees them. */
 export async function adminFlips(request: Request, env: Env): Promise<Response> {

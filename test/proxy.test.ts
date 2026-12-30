@@ -1,10 +1,16 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { reset } from 'cloudflare:test';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { forgetFlips } from '../src/flipsCache';
 import { call, env } from './lib/env';
+import { flips, post } from './lib/people';
 
 const sent: Request[] = [];
 let options: RequestInit | undefined;
 const reply = vi.fn<() => Response>();
-beforeEach(() => {
+afterEach(() => reset());
+beforeEach(async () => {
+  forgetFlips();
+  await post(await flips(1));
   sent.length = 0;
   reply.mockReset().mockImplementation(() => new Response('from the backend'));
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -102,11 +108,6 @@ describe('the backend’s answer', () => {
 describe('a path', () => {
   it.each(['/api/v1/mystery', '/API/v1/telemetry', '/api/v1/auth/firebase-bridge'])('below /api/v1 goes to the backend, also %s', async (path) => {
     expect(await (await call(new Request(`https://api.example${path}`, { method: 'POST', body: '{}' }))).text()).toBe('from the backend');
-  });
-
-  it('answers a preflight from the backend', async () => {
-    await call(new Request('https://api.example/api/v1/telemetry', { method: 'OPTIONS' }));
-    expect(last().method).toBe('OPTIONS');
   });
 
   it.each(['/', '/api/v1', '/api/v2/telemetry', '/internal/telemetry-sink', '/internal/v1/other', '/api/v1/../../internal/telemetry-sink', '/_admin', '/_admin/flips/', '/telemetry'])('elsewhere is a 404 and reaches nobody: %s', async (path) => {

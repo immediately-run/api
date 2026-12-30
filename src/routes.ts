@@ -1,5 +1,5 @@
-// routes.ts — the routing table (plan 07 §1). Each route under /api/v1 is either passed on to the
-// backend or served here. All of them start as `proxy`; a ticket that ports one gives it a handler.
+// routes.ts — the routing table (plan 07 §1). The signed flips value says for each route under /api/v1
+// whether it is passed on to the backend or served here. A ticket that ports one gives it a handler.
 //
 // An id is also the route's name in the signed flips value, and the backend knows the same ones.
 // Never rename an id once a flips value has used it.
@@ -7,52 +7,69 @@ import type { Env } from './env';
 
 export type Handler = (request: Request, env: Env) => Promise<Response>;
 
+/** Where a route is served, in the only order that a route with a store may take. */
+export const STATES = ['proxy', 'frozen', 'local'] as const;
+export type State = (typeof STATES)[number];
+export type Flips = Readonly<Record<string, State>>;
+
 export interface Route {
   /** `<method> <path below /api/v1>`. `:x` is one segment, a last `*` is everything below. */
   id: string;
-  serve: 'proxy' | Handler;
+  /**
+   * Whether the route writes to a store that has one writer. Such a route never moves back: the
+   * old store is stale from the freeze on. Any other route may be passed on again.
+   */
+  store: boolean;
+  /** Serves the route here. Without one, a flip to `local` can only refuse. */
+  handler?: Handler;
+  /**
+   * How far a route with a store has come in every environment. This build never goes back behind
+   * it, whatever value it reads. Raise it after the production flip, and never lower it.
+   */
+  atLeast?: Exclude<State, 'proxy'>;
 }
 
 const PREFIX = '/api/v1/';
 
 export const ROUTES: readonly Route[] = [
   // Group 1. `/telemetry/me` moves later, with erasure (Phase 8).
-  { id: 'POST /telemetry', serve: 'proxy' },
-  { id: 'POST /security-events', serve: 'proxy' },
-  { id: 'GET /telemetry/me', serve: 'proxy' },
-  { id: 'DELETE /telemetry/me', serve: 'proxy' },
+  { id: 'POST /telemetry', store: true },
+  { id: 'POST /security-events', store: true },
+  { id: 'GET /telemetry/me', store: true },
+  { id: 'DELETE /telemetry/me', store: true },
   // Group 2
-  { id: 'POST /lfs/batch', serve: 'proxy' },
-  { id: 'POST /lfs/object', serve: 'proxy' },
-  { id: 'POST /lfs/upload', serve: 'proxy' },
+  { id: 'POST /lfs/batch', store: false },
+  { id: 'POST /lfs/object', store: false },
+  { id: 'POST /lfs/upload', store: false },
   // Group 3
-  { id: 'POST /contribute/pr', serve: 'proxy' },
-  { id: 'POST /contribute/commit', serve: 'proxy' },
+  { id: 'POST /contribute/pr', store: true },
+  { id: 'POST /contribute/commit', store: true },
   // Group 4
-  { id: 'POST /triggers/:endpointId/deliveries', serve: 'proxy' },
-  { id: 'POST /triggers', serve: 'proxy' },
-  { id: 'DELETE /triggers/:endpointId', serve: 'proxy' },
-  { id: 'POST /triggers/:endpointId/rotate', serve: 'proxy' },
+  { id: 'POST /triggers/:endpointId/deliveries', store: true },
+  { id: 'POST /triggers', store: true },
+  { id: 'DELETE /triggers/:endpointId', store: true },
+  { id: 'POST /triggers/:endpointId/rotate', store: true },
   // A user's own triggers and runs. The plan doesn't name them. They share the stores of group 4,
   // and one entry keeps them together, because a store has one writer.
-  { id: '* /my/*', serve: 'proxy' },
+  { id: '* /my/*', store: true },
   // Group 5
-  { id: 'POST /preauth', serve: 'proxy' },
-  { id: 'POST /evidence/export', serve: 'proxy' },
-  { id: 'GET /evidence/keys', serve: 'proxy' },
+  { id: 'POST /preauth', store: true },
+  { id: 'POST /evidence/export', store: true },
+  { id: 'GET /evidence/keys', store: false },
   // Group 6
-  { id: 'POST /net-fetch', serve: 'proxy' },
-  { id: 'POST /net-fetch-stream', serve: 'proxy' },
-  // Sign-in and accounts. They move to the identity Worker, not here. Old builds still call them.
-  { id: 'POST /auth/:provider/state', serve: 'proxy' },
-  { id: 'POST /auth/:provider/callback', serve: 'proxy' },
-  { id: 'POST /auth/:provider/link', serve: 'proxy' },
-  { id: 'POST /auth/:provider/unlink', serve: 'proxy' },
-  { id: 'POST /auth/google/renew', serve: 'proxy' },
-  { id: 'GET /auth/links', serve: 'proxy' },
-  { id: 'GET /auth/providers', serve: 'proxy' },
-  { id: 'POST /accounts/provision', serve: 'proxy' },
-  { id: 'GET /users/:provider/:login', serve: 'proxy' },
+  { id: 'POST /net-fetch', store: false },
+  { id: 'POST /net-fetch-stream', store: false },
+  // Sign-in and accounts. They move to the identity Worker, not here. Old builds still call them, and
+  // this value has no say about their stores.
+  { id: 'POST /auth/:provider/state', store: false },
+  { id: 'POST /auth/:provider/callback', store: false },
+  { id: 'POST /auth/:provider/link', store: false },
+  { id: 'POST /auth/:provider/unlink', store: false },
+  { id: 'POST /auth/google/renew', store: false },
+  { id: 'GET /auth/links', store: false },
+  { id: 'GET /auth/providers', store: false },
+  { id: 'POST /accounts/provision', store: false },
+  { id: 'GET /users/:provider/:login', store: false },
 ];
 
 export const isRouteId = (id: string): boolean => ROUTES.some((route) => route.id === id);
@@ -80,3 +97,23 @@ function matches(id: string, verb: string, segments: readonly string[]): boolean
   if (open ? segments.length < parts.length : segments.length !== parts.length) return false;
   return parts.every((part, i) => (part.startsWith(':') ? segments[i] !== '' : part === segments[i]?.toLowerCase()));
 }
+
+/** Where to serve a route by the current value, or `refused`. `flips` is null if there is none to read. */
+export function stateOf(route: Route, flips: Flips | null): State | 'refused' {
+  // Without a value nobody knows whether the store has moved, so an outage is the safe answer.
+  if (!flips) return route.store ? 'refused' : 'proxy';
+  const state = flips[route.id] ?? 'proxy';
+  return route.store && isBefore(state, route.atLeast ?? 'proxy') ? (route.atLeast as State) : state;
+}
+
+const isBefore = (a: State, b: State): boolean => STATES.indexOf(a) < STATES.indexOf(b);
+
+/**
+ * Whether the owner may go from one value to the next: a route with a store moves one step forward
+ * or not at all. A route that a value leaves out is `proxy`, so forgetting one is a step back too.
+ */
+export const isStep = (from: Flips, to: Flips): boolean =>
+  ROUTES.every(({ id, store }) => {
+    const step = STATES.indexOf(to[id] ?? 'proxy') - STATES.indexOf(from[id] ?? 'proxy');
+    return !store || step === 0 || step === 1;
+  });

@@ -36,7 +36,8 @@
       "vars": {
         "ENVIRONMENT": "production",
         "ISSUER": "https://immediately.run/_identity",
-        "BACKEND_ORIGIN": "https://tinkerablebackend-tv5se4cxdq-uc.a.run.app"
+        "BACKEND_ORIGIN": "https://tinkerablebackend-tv5se4cxdq-uc.a.run.app",
+        "ALLOWED_ORIGINS": "https://immediately.run https://meridian-esg.online https://peterneumark.com"
       },
       "secrets": {
         "required": [
@@ -67,7 +68,8 @@
           "vars": {
             "ENVIRONMENT": "staging",
             "ISSUER": "https://staging.immediately.run/_identity",
-            "BACKEND_ORIGIN": "https://tinkerablebackend-zae4car5uq-uc.a.run.app"
+            "BACKEND_ORIGIN": "https://tinkerablebackend-zae4car5uq-uc.a.run.app",
+            "ALLOWED_ORIGINS": "https://staging.immediately.run https://local.immediately.run"
           },
           "secrets": {
             "required": [
