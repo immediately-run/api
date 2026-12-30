@@ -1,0 +1,222 @@
+{
+  "configs": {
+    "wrangler.toml": {
+      "name": "api",
+      "main": "src/worker.ts",
+      "compatibility_date": "2026-11-01",
+      "compatibility_flags": [
+        "global_fetch_strictly_public"
+      ],
+      "workers_dev": false,
+      "preview_urls": false,
+      "logpush": true,
+      "observability": {
+        "enabled": true,
+        "head_sampling_rate": 1,
+        "logs": {
+          "invocation_logs": false
+        }
+      },
+      "durable_objects": {
+        "bindings": [
+          {
+            "name": "OPS",
+            "class_name": "Ops"
+          },
+          {
+            "name": "LIMITER",
+            "class_name": "RateLimiter"
+          }
+        ]
+      },
+      "services": [
+        {
+          "binding": "IDENTITY",
+          "service": "identity",
+          "entrypoint": "Internal"
+        }
+      ],
+      "queues": {
+        "producers": [
+          {
+            "binding": "DELIVERIES",
+            "queue": "trigger-deliveries"
+          }
+        ],
+        "consumers": [
+          {
+            "queue": "trigger-deliveries",
+            "max_batch_size": 10,
+            "max_retries": 100
+          }
+        ]
+      },
+      "migrations": [
+        {
+          "tag": "v1",
+          "new_sqlite_classes": [
+            "Ops"
+          ]
+        },
+        {
+          "tag": "v2",
+          "new_sqlite_classes": [
+            "RateLimiter"
+          ]
+        }
+      ],
+      "vars": {
+        "ENVIRONMENT": "production",
+        "ISSUER": "https://immediately.run/_identity",
+        "BACKEND_ORIGIN": "https://tinkerablebackend-tv5se4cxdq-uc.a.run.app",
+        "ALLOWED_ORIGINS": "https://immediately.run https://meridian-esg.online https://peterneumark.com",
+        "PERSONAL_TRIGGERS_ENABLED": "0"
+      },
+      "secrets": {
+        "required": [
+          "OPS_CALL_KEY",
+          "TRIGGER_DELIVERIES_MSG_KEY",
+          "PROXY_SECRET",
+          "OWNER_KEYS",
+          "API_SERVICE_KEY",
+          "BACKEND_SERVICE_KEYS",
+          "IDENTITY_SERVICE_KEYS",
+          "IMPORTER_SERVICE_KEYS",
+          "ACCESS_ISSUER",
+          "ACCESS_AUD",
+          "ACCESS_KEYS",
+          "ACCESS_EMAIL"
+        ]
+      },
+      "env": {
+        "staging": {
+          "name": "api-staging",
+          "workers_dev": false,
+          "preview_urls": false,
+          "durable_objects": {
+            "bindings": [
+              {
+                "name": "OPS",
+                "class_name": "Ops"
+              },
+              {
+                "name": "LIMITER",
+                "class_name": "RateLimiter"
+              }
+            ]
+          },
+          "services": [
+            {
+              "binding": "IDENTITY",
+              "service": "identity-staging",
+              "entrypoint": "Internal"
+            }
+          ],
+          "queues": {
+            "producers": [
+              {
+                "binding": "DELIVERIES",
+                "queue": "trigger-deliveries-staging"
+              }
+            ],
+            "consumers": [
+              {
+                "queue": "trigger-deliveries-staging",
+                "max_batch_size": 10,
+                "max_retries": 100
+              }
+            ]
+          },
+          "vars": {
+            "ENVIRONMENT": "staging",
+            "ISSUER": "https://staging.immediately.run/_identity",
+            "BACKEND_ORIGIN": "https://tinkerablebackend-zae4car5uq-uc.a.run.app",
+            "ALLOWED_ORIGINS": "https://staging.immediately.run https://local.immediately.run",
+            "PERSONAL_TRIGGERS_ENABLED": "0"
+          },
+          "secrets": {
+            "required": [
+              "OPS_CALL_KEY",
+              "TRIGGER_DELIVERIES_MSG_KEY",
+              "PROXY_SECRET",
+              "OWNER_KEYS",
+              "API_SERVICE_KEY",
+              "BACKEND_SERVICE_KEYS",
+              "IDENTITY_SERVICE_KEYS",
+              "IMPORTER_SERVICE_KEYS",
+              "ACCESS_ISSUER",
+              "ACCESS_AUD",
+              "ACCESS_KEYS",
+              "ACCESS_EMAIL"
+            ]
+          }
+        }
+      }
+    },
+    "alerts/wrangler.toml": {
+      "name": "api-alerts",
+      "main": "worker.ts",
+      "compatibility_date": "2026-11-01",
+      "compatibility_flags": [
+        "global_fetch_strictly_public"
+      ],
+      "workers_dev": false,
+      "preview_urls": false,
+      "logpush": true,
+      "observability": {
+        "enabled": true,
+        "head_sampling_rate": 1,
+        "logs": {
+          "invocation_logs": false
+        }
+      },
+      "triggers": {
+        "crons": [
+          "*/5 * * * *",
+          "23 4 * * *"
+        ]
+      },
+      "vars": {
+        "ENVIRONMENT": "production",
+        "PROBE_ZONE": ""
+      },
+      "analytics_engine_datasets": [
+        {
+          "binding": "REQUESTS",
+          "dataset": "worker_requests"
+        }
+      ],
+      "secrets": {
+        "required": [
+          "CF_ACCOUNT_ID",
+          "CF_ANALYTICS_TOKEN",
+          "ALERT_WEBHOOK_URL"
+        ]
+      },
+      "env": {
+        "staging": {
+          "name": "api-alerts-staging",
+          "workers_dev": false,
+          "preview_urls": false,
+          "vars": {
+            "ENVIRONMENT": "staging",
+            "PROBE_ZONE": ""
+          },
+          "analytics_engine_datasets": [
+            {
+              "binding": "REQUESTS",
+              "dataset": "worker_requests_staging"
+            }
+          ],
+          "secrets": {
+            "required": [
+              "CF_ACCOUNT_ID",
+              "CF_ANALYTICS_TOKEN",
+              "ALERT_WEBHOOK_URL"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
