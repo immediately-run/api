@@ -3,6 +3,7 @@
 import { Budget, keyRing, type OwnerSigned, type Refusal, serviceVerifier, signAnswer, signingKey, STATUS, useUp } from '@immediately-run/edge-auth';
 import { isOwner } from './access';
 import { type Env, need } from './env';
+import { logFailure } from './log';
 import { callOps } from './objects';
 import type { Posted } from './ops';
 
@@ -51,7 +52,15 @@ export async function readFlips(request: Request, env: Env): Promise<Response> {
   const token = /^Bearer (.+)$/.exec(request.headers.get('Authorization') ?? '')?.[1];
   const outcome = await services.verify(token, { act: 'readFlips', on: null }, budget);
   if (!outcome.ok) return refuse(outcome);
-  const refused = await useUp(outcome.token, { use: (id, keepUntil) => callOps(env, 'useToken', id, keepUntil) }, budget);
+  const usedTokens = {
+    use: (id: string, keepUntil: number) =>
+      callOps(env, 'useToken', id, keepUntil).catch((error: unknown) => {
+        // useUp makes a refusal of it and says nothing.
+        logFailure('used-tokens', error);
+        throw error;
+      }),
+  };
+  const refused = await useUp(outcome.token, usedTokens, budget);
   if (refused) return refuse(refused);
   const flips = await budget.wait(() => callOps(env, 'readFlips'));
   const key = await signingKey(JSON.parse(need(env, 'API_SERVICE_KEY')));

@@ -15,6 +15,8 @@ const pair = async (alg: string) => {
   return { public: await jwk(publicKey), private: await jwk(privateKey) };
 };
 const [api, backend, access, stranger, owner, notOwner] = await Promise.all([pair('ES256'), pair('ES256'), pair('RS256'), pair('RS256'), pair('Ed25519'), pair('Ed25519')]);
+const config = (path: string) => parse(readFileSync(path, 'utf8'));
+
 /** What only the tests get: the private halves, and the names of the bindings. */
 const test = {
   api: api.public,
@@ -23,7 +25,8 @@ const test = {
   stranger: stranger.private,
   owner: owner.private,
   notOwner: notOwner.private,
-  wrangler: parse(readFileSync('./wrangler.toml', 'utf8')),
+  wrangler: config('./wrangler.toml'),
+  configs: [config('./wrangler.toml'), config('./alerts/wrangler.toml')],
 };
 const secret = () => randomBytes(32).toString('base64url');
 

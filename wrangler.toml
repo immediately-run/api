@@ -10,6 +10,16 @@ compatibility_date = "2026-11-01"
 compatibility_flags = ["global_fetch_strictly_public"]
 workers_dev = false
 preview_urls = false
+# Copies the logs to the bucket `worker-logs` (deploy, infra/cloudflare/logpush.tf).
+logpush = true
+
+[observability]
+enabled = true
+head_sampling_rate = 1
+
+[observability.logs]
+# The runtime's own line for each request has the request's headers in it.
+invocation_logs = false
 
 [[durable_objects.bindings]]
 name = "OPS"

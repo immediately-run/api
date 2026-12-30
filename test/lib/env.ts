@@ -5,7 +5,7 @@ import worker from '../../src/worker';
 
 type Jwk = JsonWebKey & { kid: string; alg: string };
 export interface TestEnv extends Env {
-  TEST: { api: Jwk; backend: Jwk; access: Jwk; stranger: Jwk; owner: Jwk; notOwner: Jwk; wrangler: { durable_objects: { bindings: { name: string; class_name: string }[] } } };
+  TEST: { api: Jwk; backend: Jwk; access: Jwk; stranger: Jwk; owner: Jwk; notOwner: Jwk; wrangler: { secrets: { required: Exclude<keyof Env, 'OPS'>[] }; durable_objects: { bindings: { name: string; class_name: string }[] } }; configs: { observability: unknown }[] };
 }
 export const env = raw as unknown as TestEnv;
 

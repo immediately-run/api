@@ -6,6 +6,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { macKey, openCall } from '@immediately-run/edge-auth';
 import { type Env, need } from './env';
+import { logFailure } from './log';
 
 // Bivariant on purpose, so that a verb can name its own arguments.
 export type Verbs = Readonly<Record<string, (...args: any[]) => unknown>>;
@@ -17,6 +18,16 @@ export abstract class SealedObject extends DurableObject<Env> {
   abstract readonly verbs: Verbs;
 
   async call(verb: unknown, sealed: unknown): Promise<Answer> {
+    try {
+      return await this.#answer(verb, sealed);
+    } catch (error) {
+      // The runtime logs what leaves here, message included.
+      logFailure(this.className, error);
+      throw new Error(`${this.className} failed`);
+    }
+  }
+
+  async #answer(verb: unknown, sealed: unknown): Promise<Answer> {
     const refused: Answer = { ok: false, error: 'forbidden' };
     if (typeof verb !== 'string') return refused;
     const to = { className: this.className, object: this.ctx.id.toString(), method: verb };

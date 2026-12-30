@@ -23,7 +23,7 @@ export interface Env {
  * A value that must be set. A check against a missing value could pass by accident (jose skips an
  * audience that is undefined), so a missing one is an outage.
  */
-export function need(env: Env, name: Exclude<keyof Env, 'OPS'>): string {
+export function need<E extends object>(env: E, name: keyof E & string): string {
   const value: unknown = env[name];
   if (typeof value !== 'string' || value === '') throw new Error(`${name} is not set`);
   return value;

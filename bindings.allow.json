@@ -9,6 +9,14 @@
       ],
       "workers_dev": false,
       "preview_urls": false,
+      "logpush": true,
+      "observability": {
+        "enabled": true,
+        "head_sampling_rate": 1,
+        "logs": {
+          "invocation_logs": false
+        }
+      },
       "durable_objects": {
         "bindings": [
           {
@@ -72,6 +80,68 @@
               "ACCESS_AUD",
               "ACCESS_KEYS",
               "ACCESS_EMAIL"
+            ]
+          }
+        }
+      }
+    },
+    "alerts/wrangler.toml": {
+      "name": "api-alerts",
+      "main": "worker.ts",
+      "compatibility_date": "2026-11-01",
+      "compatibility_flags": [
+        "global_fetch_strictly_public"
+      ],
+      "workers_dev": false,
+      "preview_urls": false,
+      "logpush": true,
+      "observability": {
+        "enabled": true,
+        "head_sampling_rate": 1,
+        "logs": {
+          "invocation_logs": false
+        }
+      },
+      "triggers": {
+        "crons": [
+          "*/5 * * * *"
+        ]
+      },
+      "vars": {
+        "ENVIRONMENT": "production"
+      },
+      "analytics_engine_datasets": [
+        {
+          "binding": "REQUESTS",
+          "dataset": "worker_requests"
+        }
+      ],
+      "secrets": {
+        "required": [
+          "CF_ACCOUNT_ID",
+          "CF_ANALYTICS_TOKEN",
+          "ALERT_WEBHOOK_URL"
+        ]
+      },
+      "env": {
+        "staging": {
+          "name": "api-alerts-staging",
+          "workers_dev": false,
+          "preview_urls": false,
+          "vars": {
+            "ENVIRONMENT": "staging"
+          },
+          "analytics_engine_datasets": [
+            {
+              "binding": "REQUESTS",
+              "dataset": "worker_requests_staging"
+            }
+          ],
+          "secrets": {
+            "required": [
+              "CF_ACCOUNT_ID",
+              "CF_ANALYTICS_TOKEN",
+              "ALERT_WEBHOOK_URL"
             ]
           }
         }

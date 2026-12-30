@@ -24,6 +24,8 @@ Tokens and calls between services follow
   `test/sealed.test.ts` goes through every exported class.
 - **`src/objects.ts` is the only place that names an object.**
 - **Never log a message or a request.** `logFailure` writes where it failed and the kind of error.
+  `test/lib/noSecrets.ts` sends a request full of secrets through a Worker and names those that it logs.
+  The file needs nothing else from here, so other repositories can copy it.
 
 ## Flips
 
@@ -62,6 +64,54 @@ cloudflared access curl https://<this Worker's hostname>/_admin/flips --json @si
 | 413 `too-long` | it is longer than 32 KB |
 | 422 `malformed` | a field, a route or a state doesn't exist |
 
+## Alerts
+
+`alerts/` is a Worker of its own, one for each environment. Every five minutes it reads from
+Cloudflare's analytics how every Worker of its environment did, and posts to a webhook if
+
+- at least 3 requests and more than 5% of them ended in an exception, or
+- the slowest 1% took over 5 seconds (60 for `api`, which streams), or
+- it could not read the numbers.
+
+It repeats that until things are well again. The limits are in `alerts/rules.ts`. A Worker belongs to
+staging if its name ends in `-staging`; new ones need no change here.
+
+**What it can't see:** a 5xx that a Worker answers itself isn't an exception, so it doesn't count. This
+Worker answers 503 when the backend can't be reached; that is only in the logs. And nobody is told when
+the alert Worker itself stops.
+
+| Secret | What it is |
+|---|---|
+| `CF_ACCOUNT_ID` | the account |
+| `CF_ANALYTICS_TOKEN` | an API token with **Account Analytics: Read** and nothing else |
+| `ALERT_WEBHOOK_URL` | gets a POST with `{"text": "…"}`, which Slack and Google Chat understand. The address is a secret itself |
+
+Set them with `wrangler secret put <name> --config alerts/wrangler.toml --env staging`.
+
+**After the first deployment, check two things.**
+
+1. Compare a Worker's 99th percentile of wall time in the dashboard with `double3`, in milliseconds, in
+   `worker_requests_staging`. Cloudflare's documentation doesn't give the unit of `wallTimeP99`; the
+   code takes it for microseconds. If that is wrong, no Worker is ever slow enough for an alert.
+2. Deploy a Worker to staging that only throws, called `throw-staging`, with a cron of `* * * * *`,
+   `workers_dev = false` and `preview_urls = false`. The alert must arrive within about 15 minutes of
+   its first run. Then delete the Worker.
+
+### How much traffic is on Cloudflare?
+
+The alert Worker also keeps the counts of each Worker, in the Analytics Engine datasets
+`worker_requests` and `worker_requests_staging`. The analysis Worker (Phase 8) will show them. Until
+then `alerts/requests.sql` answers it, through the
+[SQL API](https://developers.cloudflare.com/analytics/analytics-engine/sql-api/):
+
+```sh
+curl -s "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/analytics_engine/sql" \
+  -H "Authorization: Bearer $CF_ANALYTICS_TOKEN" --data-binary @alerts/requests.sql
+```
+
+The operator also saves a view of requests per Worker in the dashboard's Workers analytics. That can't
+be done from a repository.
+
 ## Configuration
 
 In `wrangler.toml`: `ENVIRONMENT`, `ISSUER` and `BACKEND_ORIGIN`.
@@ -95,7 +145,7 @@ npm ci
 npm run verify          # all of the following
 npm run typecheck
 npm test                # in the Workers runtime, with keys made for each run
-npm run check-bindings  # wrangler.toml against bindings.allow.json; see scripts/bindings.md
+npm run check-bindings  # each wrangler.toml against bindings.allow.json; see scripts/bindings.md
 npm run build           # bundles staging and deploys nothing
 ```
 
