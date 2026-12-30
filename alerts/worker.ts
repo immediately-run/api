@@ -1,23 +1,34 @@
 // worker.ts — every five minutes: read how the Workers did, keep the counts, and tell the owner when
-// something is wrong. It remembers nothing, so it repeats itself until things are well again.
+// something is wrong. Once a day also: whether net-fetch could be made to reach what it must not.
+// It remembers nothing, so it repeats itself until things are well again.
 import { need } from '../src/env';
 import { logFailure } from '../src/log';
 import { readNumbers } from './analytics';
+import { probeReport } from './probe';
 import { breaches, type Numbers } from './rules';
 
 export interface AlertsEnv {
   REQUESTS: AnalyticsEngineDataset;
   ENVIRONMENT: string;
+  /** The zone with the probe's names (README). Not one of ours: net-fetch refuses those. */
+  PROBE_ZONE: string;
   // secrets
   CF_ACCOUNT_ID: string;
   CF_ANALYTICS_TOKEN: string;
   ALERT_WEBHOOK_URL: string;
 }
 
+/** As in wrangler.toml. */
+export const PROBE_CRON = '23 4 * * *';
 const WINDOW_MS = 5 * 60_000;
 
 export default {
-  async scheduled({ scheduledTime }, env) {
+  async scheduled({ scheduledTime, cron }, env) {
+    if (cron === PROBE_CRON) {
+      const found = await probeReport(env.PROBE_ZONE);
+      if (found.length > 0) await notify(env, found);
+      return;
+    }
     // The window before the last one: the newest numbers aren't all in yet.
     const to = Math.floor(scheduledTime / WINDOW_MS) * WINDOW_MS - WINDOW_MS;
     const from = to - WINDOW_MS;

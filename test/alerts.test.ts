@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import alerts, { type AlertsEnv } from '../alerts/worker';
 
 const written = vi.fn<(point: AnalyticsEngineDataPoint) => void>();
-const env: AlertsEnv = { ENVIRONMENT: 'production', CF_ACCOUNT_ID: 'account', CF_ANALYTICS_TOKEN: 'token', ALERT_WEBHOOK_URL: 'https://hooks.example/x', REQUESTS: { writeDataPoint: (point) => written(point as AnalyticsEngineDataPoint) } };
+const env: AlertsEnv = { ENVIRONMENT: 'production', PROBE_ZONE: '', CF_ACCOUNT_ID: 'account', CF_ANALYTICS_TOKEN: 'token', ALERT_WEBHOOK_URL: 'https://hooks.example/x', REQUESTS: { writeDataPoint: (point) => written(point as AnalyticsEngineDataPoint) } };
 
 /** Requests, errors and the 99th percentile in seconds of each Worker. */
 type Table = Record<string, [requests: number, errors: number, p99: number]>;

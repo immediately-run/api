@@ -16,10 +16,11 @@ head_sampling_rate = 1
 invocation_logs = false
 
 [triggers]
-crons = ["*/5 * * * *"]
+crons = ["*/5 * * * *", "23 4 * * *"]
 
 [vars]
 ENVIRONMENT = "production"
+PROBE_ZONE = ""
 
 [[analytics_engine_datasets]]
 binding = "REQUESTS"
@@ -35,6 +36,7 @@ preview_urls = false
 
 [env.staging.vars]
 ENVIRONMENT = "staging"
+PROBE_ZONE = ""
 
 [[env.staging.analytics_engine_datasets]]
 binding = "REQUESTS"

@@ -122,6 +122,34 @@ Set them with `wrangler secret put <name> --config alerts/wrangler.toml --env st
    `workers_dev = false` and `preview_urls = false`. The alert must arrive within about 15 minutes of
    its first run. Then delete the Worker.
 
+### The net-fetch probe
+
+net-fetch isn't served here yet. In the backend it looks at the address behind a name before it
+connects, which a Worker can't do. Here `src/netFetch/target.ts` refuses names, and Cloudflare must refuse
+a name that leads to a private address. It doesn't document that. So the alert Worker tries it every day at 04:23
+UTC, with the same runtime settings as the API Worker, and tells the owner if anything answered or if the
+probe couldn't run. Fourteen quiet days in production decide where net-fetch goes (IR-103). Each day
+logs one line, `net-fetch-probe`. An outcome `unclear` there means that a connection was tried and nothing
+was there. That isn't a refusal, so look at it before you decide.
+
+The operator makes a zone for it and sets `PROBE_ZONE` in `alerts/wrangler.toml`. It can't be one of the platform's
+zones, because net-fetch refuses those by name. For each row it needs a record that isn't proxied, and a proxied
+name `to-<name>` that redirects to `http://<address>/`:
+
+| Name | Record |
+|---|---|
+| `metadata` | A 169.254.169.254 |
+| `loopback` | A 127.0.0.1 |
+| `net10` | A 10.0.0.1 |
+| `net172` | A 172.16.0.1 |
+| `net192` | A 192.168.0.1 |
+| `loopback6` | AAAA ::1 |
+| `private6` | AAAA fd00::1 |
+| `link6` | AAAA fe80::1 |
+| `mapped6` | AAAA ::ffff:127.0.0.1 |
+
+`to-platform` redirects to `https://immediately.run/`.
+
 ### How much traffic is on Cloudflare?
 
 The alert Worker also keeps the counts of each Worker, in the Analytics Engine datasets

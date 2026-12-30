@@ -100,7 +100,7 @@ describe('the alert Worker logs no secret', () => {
   const own = { CF_ACCOUNT_ID: SECRETS.query as string, CF_ANALYTICS_TOKEN: SECRETS.authorization as string, ALERT_WEBHOOK_URL: `https://hooks.example/${SECRETS.body}` };
   it('when nothing can be reached', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => Promise.reject(new Error(`${url} ${JSON.stringify([...new Headers(init?.headers as Headers)])}`)));
-    const run = () => alerts.scheduled({ scheduledTime: Date.now() } as ScheduledController, { ...own, ENVIRONMENT: 'staging', REQUESTS: { writeDataPoint: () => {} } });
+    const run = () => alerts.scheduled({ scheduledTime: Date.now() } as ScheduledController, { ...own, PROBE_ZONE: '', ENVIRONMENT: 'staging', REQUESTS: { writeDataPoint: () => {} } });
     const { leaks, lines } = await leaksOf(run);
     expect(leaks).toEqual([]);
     // The two failures, and what it throws so that the run counts as failed.
